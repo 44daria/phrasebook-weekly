@@ -39,6 +39,10 @@ textarea{line-height:1.92;font-size:16px;min-height:248px;flex:1;resize:vertical
 #drop strong{font-size:14px;font-weight:550}
 #drop small{font:12px/1.6 system-ui;color:var(--mute)}
 #drop:hover,#drop.over{background:#e1f3e9}
+#source{flex:1;color:var(--green);font-size:14px}
+#match{font-size:13px;color:var(--green);overflow-wrap:anywhere}
+#prefer{width:auto;accent-color:var(--green)}
+fieldset select{width:100%;min-width:0}
 #status:empty{display:none}
 #status.error{color:#ab451b}
 .preview{display:flex;flex-direction:column;min-width:0}
@@ -63,6 +67,7 @@ code{overflow-wrap:anywhere;color:var(--green)}
 #entries{max-height:58dvh;overflow:auto}
 fieldset{border:0;border-top:1px solid var(--line);padding:15px 2px;display:grid;gap:8px;min-width:0;grid-template-columns:1fr 1fr}
 fieldset b,fieldset label:nth-last-child(-n+2){grid-column:1/-1;overflow-wrap:anywhere}
+fieldset select{grid-column:1/-1;padding:9px;border:1px solid #9cc2b3;border-radius:8px;color:var(--green);background:var(--pale);font:inherit}
 fieldset label{min-width:0;color:var(--mute);font-weight:400}
 fieldset input{display:block;margin-top:3px;color:var(--ink)}
 .actions{justify-content:flex-end;padding-top:15px}

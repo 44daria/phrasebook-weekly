@@ -3,6 +3,29 @@ const $ = id=>document.getElementById(id);
 const key = text=>text.trim().toLowerCase().replace(/’/g,"'").replace(/…/g,'...')
   .replace(/\b(sth|sb)\./g,'$1').replace(/\s+/g,' ');
 const glossary=new Map(dictionary.map(row=>[key(row[0]),row.slice(1)]));
+const senses=new Map();
+function addSense(word,hint,context,alternative,example){
+  if(!glossary.has(word)){
+    glossary.set(word,[hint,context,alternative,example]);
+    return;
+  }
+  if(!senses.has(word)) senses.set(word,[glossary.get(word)]);
+  senses.get(word).push([hint,context,alternative,example]);
+}
+addSense('work out','算出','计算旅行的总开销。','calculate','We worked out the total cost.');
+addSense('work out','解决','一起处理遇到的问题。','solve','We worked out a solution together.');
+addSense('work out','进展顺利','谈起最后的结果。','turn out well','It all worked out in the end.');
+addSense('pick up','接人','约定接机时间。','collect someone',"I'll pick you up at six.");
+addSense('pick up','学会','在生活中自然习得。','learn informally','I picked up some Spanish on the trip.');
+addSense('pick up','捡起','把东西从地上拿起来。','lift','I picked up the coin.');
+addSense('run into','遇到困难','描述项目中碰到的问题。','encounter','We ran into a problem.');
+addSense('go through','仔细检查','逐条核对笔记。','review',"Let's go through the notes.");
+addSense('bring up','养育','谈起小时候的家庭环境。','raise','My grandparents brought me up.');
+addSense('look into','往里看','从外面看进房间。','peer into','I looked into the room.');
+addSense('take care of','处理','接手一项任务。','handle',"I'll take care of the tickets.");
+addSense('make up','编造','临时想出一个故事。','invent','He made up a story.');
+addSense('make up','和好','争吵后修复关系。','reconcile','We made up after the argument.');
+addSense('make up','构成','描述总体中的占比。','account for','Students make up half the group.');
 for (const [from,to] of Object.entries({
   'stick with sth.':'stick with sb. / sth.', 'stick with sb.':'stick with sb. / sth.',
   'walk the dog':'walk the dog(s)', 'walk the dogs':'walk the dog(s)',
@@ -71,11 +94,24 @@ function parse(raw,ext='') {
   const markdown=['md','markdown'].includes(ext) && lines.some(s=>bullet.test(s));
   return lines.filter(line=>!markdown||bullet.test(line)).map(line=>{
     const clean=line.replace(bullet,'').replace(/[*]{2}(.+?)[*]{2}|\x60(.+?)\x60/g,(_,a,b)=>a||b);
-    return checkRow(clean.split('\t'));
+    if(clean.includes('\t')) return checkRow(clean.split('\t'));
+    const parts=clean.split(/\s*\|\s*|\s+[—–-]\s+(?=[\u3400-\u9fff])/);
+    if(parts.length===3) return checkRow([parts[0],parts[1],'','',parts[2]]);
+    return checkRow(parts);
   });
 }
 
 let rows=[],sourceRows=[],current=0,masked=false,busy=false;
+let sentences=[],candidates=[],articleName='';
+const selections=new Map();
+function excerpt(line,word){
+  if(line.length<=104)return line;
+  const anchor=patternFor(word).flat().sort((a,b)=>b.length-a.length)[0];
+  const pos=anchor?line.toLowerCase().indexOf(anchor.slice(0,5)):0;
+  const start=Math.max(0,Math.min(pos-34,line.length-96));
+  const text=line.slice(start,start+96);
+  return (start?'… '+text.replace(/^\S*\s/,''):text).replace(/\s\S*$/,tail=>start+96<line.length?' …':tail);
+}
 let sampleMode=true,custom=new Map();
 const storageKey='phrasebook_v1';
 function save(){
@@ -108,22 +144,43 @@ function refresh(){
   try{
     sourceRows=parse($('input').value);
     if (sourceRows.length>400) throw Error('一次可导出 400 条，请分批粘贴。');
-    rows=sourceRows.map(([word,...values])=>{
-      const local=custom.get(key(word)) || glossary.get(key(word)) || [];
-      return [word,...values.map((v,i)=>v||local[i]||'')];
+    let ambiguous=0;
+    const cache=new Map();
+    candidates=sourceRows.map(([word])=>{
+      if(!cache.has(word)) cache.set(word,findExamples(word,sentences));
+      return cache.get(word);
+    });
+    rows=sourceRows.map(([word,...values],index)=>{
+      const k=key(word);
+      const choices=senses.get(k)||[];
+      const local=custom.get(k) || glossary.get(k) || [];
+      const chosen=selections.get(index);
+      if(chosen?.word===word) return [word,...chosen.values];
+      const line=candidates[index][0];
+      const inferred=line&&inferMeaning(k,line);
+      if(line && $('prefer').checked && !values[3])values[3]=excerpt(line,word);
+      if(!values[0] && !custom.has(k) && choices.length) ambiguous++;
+      // Avoid attaching an unrelated sense to a user-supplied gloss.
+      const meanings=[local,...choices].filter(row=>row?.length);
+      const match=values[0] ? meanings.find(row=>row[0]===values[0]) : meanings.find(row=>row[0]===inferred)||local;
+      return [word,...values.map((v,i)=>v||match?.[i]||'')];
     });
     const missing=rows.filter(row=>row.slice(1).some(v=>!v)).length;
     $('stats').textContent=rows.length+' 条 · '+(missing?missing+' 条待补充':rows.length?'内容完整':'每行一条');
-    if (missing) notice('未补齐的部分会留白，可点「编辑详情」填写。');
+    if (missing||ambiguous) notice((ambiguous?ambiguous+' 条有多种含义，可在「编辑详情」选义。':'')+(missing?'未补齐的部分会留白，可点「编辑详情」填写。':''));
   }catch(error){
     rows=[];
     $('stats').textContent='请检查清单';
     notice(error.message,true);
   }
+  $('match').hidden=!sentences.length;
+  $('sourceMode').hidden=!sentences.length;
+  $('match').textContent=articleName+' · '+candidates.filter(a=>a.length).length+' 条找到候选原句，点「编辑详情」核对';
   paint();
   save();
 }
 function replaceList(raw,isSample=false){
+  selections.clear();
   current=0;
   sampleMode=isSample;
   $('input').value=raw;
@@ -172,6 +229,34 @@ $('edit').onclick=()=>{
     const section=document.createElement('fieldset'), heading=document.createElement('b');
     heading.textContent=(i+1)+'. '+word;
     section.append(heading);
+    if(sentences.length){
+      const lines=candidates[i];
+      const label=sourceRows[i][4]?'清单自带例句':lines.length?'原文候选 '+lines.length+' 句':'原文未匹配';
+      heading.textContent+=' · '+label;
+      if(lines.length){
+        const choose=document.createElement('select');
+        choose.setAttribute('aria-label',word+' 原句');
+        choose.add(new Option('选择原文中的句子',''));
+        lines.forEach((line,n)=>choose.add(new Option(line,String(n))));
+        choose.onchange=()=>{
+          const line=lines[choose.value];
+          if(line)section.querySelectorAll('input')[3].value=excerpt(line,word);
+        };
+        section.append(choose);
+      }
+    }
+    const choices=senses.get(key(word));
+    if(choices){
+      const choose=document.createElement('select');
+      choose.setAttribute('aria-label',word+' 选择含义');
+      choose.add(new Option('选择含义并填入例句',''));
+      choices.forEach((sense,n)=>choose.add(new Option(sense[0],String(n))));
+      choose.onchange=()=>{
+        const selected=choices[choose.value];
+        if(selected) section.querySelectorAll('input').forEach((e,j)=>e.value=selected[j]);
+      };
+      section.append(choose);
+    }
     values.forEach((v,j)=>{
       const label=document.createElement('label'), input=document.createElement('input');
       label.textContent=['中文提示','使用语境','近似表达','参考例句'][j];
@@ -191,6 +276,10 @@ $('fields').onsubmit=event=>{
   Array.from($('entries').children).forEach((section,i)=>{
     const values=Array.from(section.querySelectorAll('input'),e=>e.value.trim());
     if(values.every((v,j)=>v===rows[i][j+1]))return;
+    if(sentences.length){
+      selections.set(i,{word:rows[i][0],values});
+      return;
+    }
     custom.set(key(rows[i][0]),values);
     if(sourceRows[i].slice(1).some(Boolean)){
       sourceRows[i]=[rows[i][0],...values];
@@ -214,12 +303,37 @@ async function importFile(file){
   }catch(error){notice(error.message,true);}
 }
 $('drop').onclick=()=>$('file').click();
+$('source').onclick=()=>$('article').click();
+$('prefer').onchange=refresh;
+async function loadArticle(file){
+  if(!file)return;
+  try{
+    if(!/\.txt$/i.test(file.name)||file.size>1000000)throw Error('请导入 1 MB 以内的 UTF-8 原文 TXT。');
+    const indexed=sentenceIndex(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
+    if(!indexed.some(s=>s.tokens.length))throw Error('原文中未找到英文。');
+    sentences=indexed;
+    selections.clear();
+    articleName=file.name;
+    $('remove').hidden=false;
+    $('source').textContent='更换原文 TXT';
+    refresh();
+  }catch(error){notice(error.message,true);}
+}
+$('article').onchange=()=>{loadArticle($('article').files[0]);$('article').value='';};
+$('remove').onclick=()=>{
+  sentences=[];
+  selections.clear();
+  $('source').textContent='导入原文 TXT';
+  $('remove').hidden=true;
+  refresh();
+};
 $('file').onchange=()=>{importFile($('file').files[0]);$('file').value='';};
 document.ondragover=event=>{event.preventDefault();$('drop').classList.add('over');};
 document.ondragleave=()=>$('drop').classList.remove('over');
 document.ondrop=event=>{
   event.preventDefault();$('drop').classList.remove('over');
-  importFile(event.dataTransfer.files[0]);
+  if(event.target.closest('#source'))loadArticle(event.dataTransfer.files[0]);
+  else importFile(event.dataTransfer.files[0]);
 };
 $('download').onclick=async()=>{
   if(busy||!rows.length)return;
