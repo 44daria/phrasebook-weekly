@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f8f5">
+<title>Phrasebook · 英语造句练习室</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="phrases.js"></script>
+<script defer src="pdf.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><i></i>Phrasebook</div><span class="sub">造句练习室</span>
+  <button class="plain" id="help"><b class="circle">?</b> 使用帮助</button>
+  <button id="download" class="primary"><span aria-hidden="true">⇩</span> 下载 PDF</button>
+</div></header>
+<main>
+<section id="editor">
+  <div class="line"><h1>本周表达</h1><button class="plain link" id="sample">载入示例</button></div>
+  <label for="title">练习表标题</label>
+  <input id="title" maxlength="50" placeholder="本周造句与复习表">
+  <div class="line"><label for="input">表达清单</label><button class="plain" id="clear">清空</button></div>
+  <textarea id="input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="每行一条，直接粘贴&#10;&#10;stick with sth.&#10;look forward to sth.&#10;run out of time"></textarea>
+  <div class="line counts"><span id="stats"></span><button id="edit" class="plain link">编辑详情 ↗</button></div>
+  <button id="drop"><strong>＋　导入文件或拖放到这里</strong><small>TXT · Markdown · CSV · JSON</small></button>
+  <input hidden type="file" id="file" accept=".txt,.md,.markdown,.csv,.json,.tsv">
+  <div id="status" role="status"></div>
+</section>
+<section class="preview">
+  <div class="toolbar"><h2>实时预览</h2><span>A4 横向</span>
+  <div class="spacer"></div>
+  <button class="plain" id="mask" aria-pressed="false">遮住答案</button>
+  <button class="plain" id="full" aria-label="放大预览" title="放大预览">⛶</button></div>
+  <div id="stage"><canvas id="paper" aria-label="当前练习页"></canvas><p id="empty" hidden>粘贴表达或导入文件，即可预览</p></div>
+  <div class="pages"><button class="nav" id="prev" aria-label="上一页">‹</button><span id="page"></span><button class="nav" id="next" aria-label="下一页">›</button></div>
+</section>
+</main>
+<footer>清单与 PDF 仅在当前浏览器处理　·　<span id="saved">草稿保存在本机</span></footer>
+<dialog id="details"><form id="fields">
+<div class="line"><h2>核对与补充</h2><button type="button" class="plain close" aria-label="关闭">×</button></div>
+<p>浅绿色近似说法可供参考。修改后会保存在本机词库。</p>
+<div id="entries"></div>
+<div class="actions"><button type="button" class="close">取消</button><button class="primary">保存修改</button></div>
+</form></dialog>
+<dialog id="guide"><div class="line"><h2>如何制作练习表</h2><button class="plain close" aria-label="关闭">×</button></div>
+<p>每行输入一条表达，也可直接粘贴 Markdown 列表。导入文件会替换当前清单。首次编辑示例时，粘贴会替换示例。</p>
+<p>词库命中时会带出中文、语境、近似说法和例句。未收录的内容可点「编辑详情」补充，也可留空手写。导入时优先使用文件里填写的内容。</p>
+<p>TXT 支持用 Tab 分隔五项。CSV 首行可用下方字段名，JSON 支持字符串数组、对象数组或含 items 数组的对象。</p>
+<code>expression, hint_zh, context, alternative, example</code>
+<p>预览时可遮住答案。下载始终保留完整内容，每页 4 条。iPad 上可从 PDF 的分享菜单发送到笔记应用。</p>
+</dialog>
+</body></html>
