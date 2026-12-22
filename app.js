@@ -12,7 +12,7 @@ function addSense(word,hint,context,alternative,example){
   if(!senses.has(word)) senses.set(word,[glossary.get(word)]);
   senses.get(word).push([hint,context,alternative,example]);
 }
-addSense('work out','算出','计算旅行的总开销。','calculate','We worked out the total cost.');
+addSense('work out','算出','根据已知信息核算金额或数量。','calculate','We worked out the total cost.');
 addSense('work out','解决','一起处理遇到的问题。','solve','We worked out a solution together.');
 addSense('work out','进展顺利','谈起最后的结果。','turn out well','It all worked out in the end.');
 addSense('pick up','接人','约定接机时间。','collect someone',"I'll pick you up at six.");
@@ -413,8 +413,10 @@ $('analyze').onclick=()=>{
 };
 function grounded(word,line){
   const k=key(word);
+  if(k==='play it by ear'&&!/music|piano|song|guitar|melody/i.test(line))
+    return ['到时候看情况再定','暂时不把安排定死。','decide as we go','Let’s play it by ear after lunch.'];
   if(/^stick with\b/.test(k)&&/\b(stick|stuck|sticking) with (me|you|him|her|us|them)\b/i.test(line))
-    return ['一直陪伴、支持某人','感谢对方多年来的支持。','stand by someone','Thanks for sticking with me through it all.'];
+    return ['一直陪伴、支持某人','有人在困难时仍陪在身边。','stand by someone','Thanks for sticking with me through it all.'];
   const meaning=inferMeaning(k,line);
   return senses.get(k)?.find(s=>s[0]===meaning);
 }
