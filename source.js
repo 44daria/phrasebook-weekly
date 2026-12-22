@@ -48,8 +48,11 @@ function containsGroups(tokens,groups) {
   for(const group of groups){
     let found=false;
     for(let i=start;i<tokens.length && (!start||i<=start+9);i++){
-      if(group.every((word,j)=>same(word,tokens[i+j]))){
-        start=i+group.length;
+      let skip=0;
+      if(group.length===2 && ['up','out','off','down','in','on','back','over','away'].includes(group[1])
+          && /^(me|us|him|her|you|it|them|this|that)$/.test(tokens[i+1])) skip=1;
+      if(group.every((word,j)=>same(word,tokens[i+j+(j?skip:0)]))){
+        start=i+group.length+skip;
         found=true;
         break;
       }
@@ -77,7 +80,7 @@ function findExamples(phrase,sentences){
 }
 function inferMeaning(word,line){
   const clues={
-    'work out':[['算出',/cost|amount|price|math|total|how much|answer/i],['解决',/solution|problem|issue|difference/i],['进展顺利',/well|fine|end|things/i],['锻炼',/gym|exercise|fitness/i]],
+    'work out':[['算出',/cost|amount|price|math|total|how much|answer/i],['解决',/solution|problem|issue|difference/i],['锻炼',/gym|exercise|fitness/i],['进展顺利',/well|fine|\bend\b|things/i]],
     'pick up':[['接人',/airport|station|pick (me|you|him|her) up/i],['学会',/language|english|spanish|french|skills/i],['捡起',/floor|ground|coin/i]],
     'run into':[['遇到困难',/trouble|problem|difficulty|issue/i]],
     'bring up':[['养育',/parents|child|kids/i]],

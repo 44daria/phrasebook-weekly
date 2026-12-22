@@ -7,12 +7,12 @@ function renderPage(canvas, rows, title, page, scale, masked = false) {
   ctx.fillStyle = 'white';
   ctx.fillRect(0,0,297,210);
   const ink = '#162637', rule = '#a4b0bf', muted = '#475e70';
-  const headings = ['序号','中文提示与语境','目标表达与近似说法','英文造句','错误修改','复利打卡','参考例句'];
-  const widths = [3.5,13,14,38,10,9,12.5].map(percent => percent * 2.75);
+  const headings = ['序号','中文提示与语境','目标表达与近似说法','我的英文造句','改错与原因','参考例句'];
+  const widths = [9,34,36,112,50,34];
   const x = [11];
   widths.forEach(width => x.push(x.at(-1) + width));
-  const batch = rows.slice(page*4, page*4+4);
-  const bottom = 37 + batch.length*38;
+  const batch = rows.slice(page*2, page*2+2);
+  const bottom = 37 + batch.length*77;
   const overflow = [];
 
   function line(x1,y1,x2,y2,color=rule,weight=.22) {
@@ -56,7 +56,7 @@ function renderPage(canvas, rows, title, page, scale, masked = false) {
   }
   function cell(column,y,first,second,index) {
     const width=widths[column]-4.6;
-    const bold=column!==6;
+    const bold=column!==5;
     for (let step=0;step<=7;step++) {
       const size=(bold?3.86:3.7)-step*.18;
       font(size,bold);
@@ -64,7 +64,7 @@ function renderPage(canvas, rows, title, page, scale, masked = false) {
       font(size*.9);
       const sub=wrap(second,width);
       const height=(main.length+sub.length*.9)*size*1.33 + (main.length && sub.length ? 2 : 0);
-      if (height>32) continue;
+      if (height>(column===2?32:70)) continue;
       let pos=y+3;
       for (const text of main) {
         label(text,x[column]+2.3,pos+size*.62,size,width,bold);
@@ -92,30 +92,35 @@ function renderPage(canvas, rows, title, page, scale, masked = false) {
   ctx.fillStyle='#f7eee4';
   ctx.fillRect(x[4],27,widths[4],10);
   ctx.fillStyle='#f7fafb';
-  ctx.fillRect(x[6],37,widths[6],bottom-37);
+  ctx.fillRect(x[5],37,widths[5],bottom-37);
   x.forEach(left => line(left,27,left,bottom));
   line(11,27,286,27);
   line(11,37,286,37);
   headings.forEach((text,i)=>label(text,x[i]+widths[i]/2,32,3.45,widths[i]-1.6,true,i===4?'#78451b':ink,'center'));
   batch.forEach(([expression,hint,context,similar,example],i)=>{
-    const y=37+i*38, index=page*4+i+1;
-    line(11,y+38,286,y+38);
-    label(String(index),x[0]+widths[0]/2,y+19,3.5,8,false,muted,'center');
+    const y=37+i*77, index=page*2+i+1;
+    line(11,y+77,286,y+77);
+    label(String(index),x[0]+widths[0]/2,y+38.5,3.5,8,false,muted,'center');
     cell(1,y,hint,context,index);
     cell(2,y,expression,similar,index);
-    cell(6,y,example,'',index);
+    cell(5,y,example,'',index);
+    ctx.fillStyle='#edf6f3';
+    ctx.fillRect(x[3]+.15,y+42,widths[3]-.3,6);
+    label('同语境范例 · 保留原意，换个自然的说法',x[3]+2.6,y+45,3.15,106,true,'#20645c');
+    line(x[2]+2,y+40,x[3]-2,y+40,'#cbd5df');
+    label('复利打卡',x[2]+2,y+44,3.15,30,false,muted);
     for (const k of [3,4]) {
-      for (const shift of [10.5,21,31.5]) line(x[k]+2.6,y+shift,x[k+1]-2.6,y+shift,'#e2e8f0');
+      for (const shift of (k===3?[10,20,30,40,56,65,74]:[10,20,30,40,50,60,70])) line(x[k]+2.6,y+shift,x[k+1]-2.6,y+shift,'#e2e8f0');
     }
     ['D1 造句','D2 (+1天)','D3 (+2天)','D7 (+6天)','跨期复用'].forEach((text,n)=>{
-      const cy=y+7.5+n*5.75;
+      const cy=y+49+n*5.9;
       ctx.strokeStyle='#64748b';
       ctx.lineWidth=.23;
-      ctx.strokeRect(x[5]+1.6,cy-1.65,3.3,3.3);
-      label(text,x[5]+6.2,cy,3.15,17.3);
+      ctx.strokeRect(x[2]+1.6,cy-1.65,3.3,3.3);
+      label(text,x[2]+6.2,cy,3.15,17.3);
     });
   });
-  label((page+1)+' / '+Math.ceil(rows.length/4),286,195,3.2,40,false,muted,'right');
+  label((page+1)+' / '+Math.ceil(rows.length/2),286,195,3.2,40,false,muted,'right');
   if (masked) {
     ctx.fillStyle='#dce9e3';
     ctx.fillRect(x[2],27,286-x[2],bottom-27);
@@ -126,7 +131,7 @@ function renderPage(canvas, rows, title, page, scale, masked = false) {
 
 // Write one high-resolution JPEG per page. Offsets count bytes, including image streams.
 async function makePDF(rows,title,progress) {
-  const chunks=[], offsets=[0], count=Math.ceil(rows.length/4);
+  const chunks=[], offsets=[0], count=Math.ceil(rows.length/2);
   let length=0;
   function append(part) {
     const blob=new Blob([part]);

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f8f5">
 <title>Phrasebook · 英语造句练习室</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="phrases.js?v=2"></script>
-<script defer src="source.js?v=2"></script>
-<script defer src="pdf.js?v=2"></script>
-<script defer src="app.js?v=2"></script>
+<script defer src="source.js?v=3"></script>
+<script defer src="pdf.js?v=3"></script>
+<script defer src="app.js?v=5"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -31,6 +31,12 @@
   <input hidden type="file" id="article" accept=".txt,text/plain">
   <label id="sourceMode" hidden><input type="checkbox" id="prefer" checked> 优先用原文例句</label>
   <div id="match" hidden></div>
+  <div id="coach">
+    <div class="line"><strong>原文精讲</strong><button id="analyze" disabled>开始分析</button></div>
+    <small id="progress" role="status">先导入原文。首次启用需下载约 1.12 GB 的本机模型。</small>
+    <progress id="meter" hidden></progress>
+    <label><input id="auto" type="checkbox"> 导入原文后自动分析</label>
+  </div>
   <div id="status" role="status"></div>
 </section>
 <section class="preview">
@@ -50,6 +56,8 @@
 <div class="actions"><button type="button" class="close">取消</button><button class="primary">保存修改</button></div>
 </form></dialog>
 <dialog id="guide"><div class="line"><h2>如何制作练习表</h2><button class="plain close" aria-label="关闭">×</button></div>
+<p>首次使用「原文精讲」建议连接 Wi-Fi。Qwen2.5 1.5B 从 Hugging Face 下载，浏览器会尝试缓存。原文和模型推理留在设备上。分析期间请保持页面打开。清除网站数据后可能需要重新下载。</p>
+<p>模型逐条阅读匹配句。打开「编辑详情」可选择另一句并保存后重新分析。先遮住答案，用自己的经历造句，再对照原句。把手写页交给 Gemini 时可这样问：</p><p>请只读「我的英文造句」，忽略右侧例句。保留我的人物、时间、语气和目标表达，先做最小纠错，用中文解释一处关键改动，再给一个同语境的自然英文范例。看不清的词请标出，原句正确就说明。 </p><p>取消「优先用原文例句」可看同语境的新例句。AI 可能误判，请核对。刷新前请导出 PDF。</p>
 <p>每行输入一条表达，也可直接粘贴 Markdown 列表。导入文件会替换当前清单。首次编辑示例时，粘贴会替换示例。</p>
 <p>用「导入原文 TXT」加载英语原文。网页按单词、部分词形和句型寻找候选句，优先采用清单自带例句，其次是原句，最后才是通用词库。长句会节选。请在「编辑详情」核对含义和出处。原文仅保留到刷新或移除。</p>
 <p>词库命中时会带出中文、语境、近似说法和例句。可在「编辑详情」选择已收录的其他含义，或补充新词。未填的内容留空手写。</p>
@@ -57,6 +65,6 @@
 <code>work out | 算出 | We worked out the cost.</code>
 <p>TXT 支持用 Tab 分隔五项。CSV 首行可用下方字段名，JSON 支持字符串数组、对象数组或含 items 数组的对象。</p>
 <code>expression, hint_zh, context, alternative, example</code>
-<p>预览时可遮住答案。下载始终保留完整内容，每页 4 条。iPad 上可从 PDF 的分享菜单发送到笔记应用。</p>
+<p>预览时可遮住答案。下载始终保留完整内容，每页 2 条。iPad 上可从 PDF 的分享菜单发送到笔记应用。</p>
 </dialog>
 </body></html>

@@ -41,6 +41,12 @@ textarea{line-height:1.92;font-size:16px;min-height:248px;flex:1;resize:vertical
 #drop:hover,#drop.over{background:#e1f3e9}
 #source{flex:1;color:var(--green);font-size:14px}
 #match{font-size:13px;color:var(--green);overflow-wrap:anywhere}
+#coach{background:#eef5f1;padding:12px 14px;border-radius:11px;display:grid;gap:7px}
+#coach button{background:#146750;color:white;padding:6px 12px;font-size:14px}
+#coach small,#coach label{font-size:13px;color:#39594d;font-weight:400}
+#auto{width:auto;accent-color:#116650}
+#meter{width:100%;accent-color:#116650;height:7px}
+#entries .evidence{grid-column:1/-1;margin:0;background:#edf5f1;padding:9px;overflow-wrap:anywhere}
 #prefer{width:auto;accent-color:var(--green)}
 fieldset select{width:100%;min-width:0}
 #status:empty{display:none}

@@ -125,7 +125,7 @@ function notice(text='',error=false){
   $('status').classList.toggle('error',error);
 }
 function paint(){
-  const pages=Math.ceil(rows.length/4);
+  const pages=Math.ceil(rows.length/2);
   current=Math.max(0,Math.min(current,pages-1));
   $('paper').hidden=!pages;
   $('empty').hidden=!!pages;
@@ -139,7 +139,7 @@ function paint(){
     if (errors.length) notice('第 '+errors[0]+' 条过长，请精简内容。',true);
   }
 }
-function refresh(){
+function refresh(auto=true){
   notice();
   try{
     sourceRows=parse($('input').value);
@@ -156,14 +156,15 @@ function refresh(){
       const local=custom.get(k) || glossary.get(k) || [];
       const chosen=selections.get(index);
       if(chosen?.word===word) return [word,...chosen.values];
-      const line=candidates[index][0];
+      const line=picked.get(index)||candidates[index][0];
       const inferred=line&&inferMeaning(k,line);
       if(line && $('prefer').checked && !values[3])values[3]=excerpt(line,word);
       if(!values[0] && !custom.has(k) && choices.length) ambiguous++;
       // Avoid attaching an unrelated sense to a user-supplied gloss.
       const meanings=[local,...choices].filter(row=>row?.length);
       const match=values[0] ? meanings.find(row=>row[0]===values[0]) : meanings.find(row=>row[0]===inferred)||local;
-      return [word,...values.map((v,i)=>v||match?.[i]||'')];
+      const ai=values[0]||custom.has(k)?null:analyzed.get(index)?.result;
+      return [word,...values.map((v,i)=>v||ai?.[i]||match?.[i]||'')];
     });
     const missing=rows.filter(row=>row.slice(1).some(v=>!v)).length;
     $('stats').textContent=rows.length+' 条 · '+(missing?missing+' 条待补充':rows.length?'内容完整':'每行一条');
@@ -178,9 +179,10 @@ function refresh(){
   $('match').textContent=articleName+' · '+candidates.filter(a=>a.length).length+' 条找到候选原句，点「编辑详情」核对';
   paint();
   save();
+  ready(auto===true);
 }
 function replaceList(raw,isSample=false){
-  selections.clear();
+  resetTutor();
   current=0;
   sampleMode=isSample;
   $('input').value=raw;
@@ -194,7 +196,7 @@ $('input').onpaste=event=>{
 $('input').onbeforeinput=event=>{
   if(sampleMode && event.inputType?.startsWith('insert') && !event.isComposing) $('input').select();
 };
-$('input').oninput=()=>{sampleMode=false;current=0;refresh();};
+$('input').oninput=()=>{resetTutor();sampleMode=false;current=0;refresh();};
 $('title').oninput=()=>{paint();save();};
 $('sample').onclick=()=>{if(!$('input').value||sampleMode||confirm('用示例替换当前清单？')) replaceList(demo,true);};
 $('clear').onclick=()=>{
@@ -223,6 +225,8 @@ document.addEventListener('keydown',event=>{
 $('help').onclick=()=>$('guide').showModal();
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('edit').onclick=()=>{
+  if(task){task.abort();progress.textContent='正在停止…';}
+  clearTimeout(timer);
   const container=$('entries');
   container.replaceChildren();
   rows.forEach(([word,...values],i)=>{
@@ -238,9 +242,20 @@ $('edit').onclick=()=>{
         choose.setAttribute('aria-label',word+' 原句');
         choose.add(new Option('选择原文中的句子',''));
         lines.forEach((line,n)=>choose.add(new Option(line,String(n))));
+        choose.value=String(lines.indexOf(picked.get(i)||lines[0]));
+        const note=document.createElement('p');
+        note.className='evidence';
+        const status=selections.has(i)?'手动修改':analyzed.get(i)?.known?'原句线索选义':analyzed.has(i)?'AI 草稿 · 请核对':'候选原句';
+        note.textContent=status+' · '+lines[choose.value];
+        section.append(note);
         choose.onchange=()=>{
           const line=lines[choose.value];
-          if(line)section.querySelectorAll('input')[3].value=excerpt(line,word);
+          if(!line)return;
+          section.dataset.line=line;
+          note.textContent='保存后可重新分析 · '+line;
+          const fallback=grounded(word,line)||custom.get(key(word))||glossary.get(key(word))||[];
+          section.querySelectorAll('input').forEach((e,j)=>e.value=sourceRows[i][j+1]||(j===3&&$('prefer').checked?excerpt(line,word):fallback[j]||''));
+          section.dataset.defaults=JSON.stringify(Array.from(section.querySelectorAll('input'),e=>e.value));
         };
         section.append(choose);
       }
@@ -268,14 +283,18 @@ $('edit').onclick=()=>{
   });
   $('details').showModal();
   const target=rows.findIndex(row=>row.slice(1).includes(''));
-  container.children[target<0?current*4:target]?.scrollIntoView({block:'start'});
+  container.children[target<0?current*2:target]?.scrollIntoView({block:'start'});
 };
 $('fields').onsubmit=event=>{
   event.preventDefault();
   let importedChanged=false;
   Array.from($('entries').children).forEach((section,i)=>{
     const values=Array.from(section.querySelectorAll('input'),e=>e.value.trim());
-    if(values.every((v,j)=>v===rows[i][j+1]))return;
+    if(section.dataset.line){
+      picked.set(i,section.dataset.line);analyzed.delete(i);selections.delete(i);
+      progress.textContent='已更换原句，可重新分析。';
+      if(JSON.stringify(values)===section.dataset.defaults)return;
+    }else if(values.every((v,j)=>v===rows[i][j+1]))return;
     if(sentences.length){
       selections.set(i,{word:rows[i][0],values});
       return;
@@ -312,7 +331,7 @@ async function loadArticle(file){
     const indexed=sentenceIndex(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
     if(!indexed.some(s=>s.tokens.length))throw Error('原文中未找到英文。');
     sentences=indexed;
-    selections.clear();
+    resetTutor();
     articleName=file.name;
     $('remove').hidden=false;
     $('source').textContent='更换原文 TXT';
@@ -322,7 +341,7 @@ async function loadArticle(file){
 $('article').onchange=()=>{loadArticle($('article').files[0]);$('article').value='';};
 $('remove').onclick=()=>{
   sentences=[];
-  selections.clear();
+  resetTutor();
   $('source').textContent='导入原文 TXT';
   $('remove').hidden=true;
   refresh();
@@ -359,6 +378,108 @@ $('download').onclick=async()=>{
   }catch(error){notice(error.message,true);}
   finally{busy=false;button.innerHTML=old;button.disabled=!rows.length;}
 };
+const analyzed=new Map(), picked=new Map();
+let engine, task, timer;
+const progress=$('progress'), initial=progress.textContent;
+try{$('auto').checked=localStorage.getItem('autoTutor')==='yes';}catch{}
+function resetTutor(){
+  clearTimeout(timer);
+  task?.abort();
+  analyzed.clear();picked.clear();selections.clear();
+  progress.textContent=initial;
+}
+function pending(){
+  return rows.map((r,i)=>i).filter(i=>candidates[i]?.length&&!analyzed.has(i)&&!selections.has(i));
+}
+function ready(auto=false){
+  const available=pending().length;
+  $('analyze').disabled=task?task.signal.aborted:!available;
+  $('analyze').textContent=task?'停止分析':'开始分析';
+  if(task)return;
+  if(progress.textContent===initial && sentences.length)
+    progress.textContent=available?available+' 条可分析。首次需下载约 1.12 GB，建议连接 Wi-Fi。':'未找到可分析的原句。';
+  if(auto && available && $('auto').checked){
+    clearTimeout(timer);timer=setTimeout(analyze,1100);
+  }
+}
+$('auto').onchange=()=>{
+  try{localStorage.setItem('autoTutor',$('auto').checked?'yes':'no');}catch{}
+  clearTimeout(timer);ready(true);
+};
+$('analyze').onclick=()=>{
+  clearTimeout(timer);
+  if(task){task.abort();progress.textContent='正在停止…';ready();}
+  else analyze();
+};
+function grounded(word,line){
+  const k=key(word);
+  if(/^stick with\b/.test(k)&&/\b(stick|stuck|sticking) with (me|you|him|her|us|them)\b/i.test(line))
+    return ['一直陪伴、支持某人','感谢对方多年来的支持。','stand by someone','Thanks for sticking with me through it all.'];
+  const meaning=inferMeaning(k,line);
+  return senses.get(k)?.find(s=>s[0]===meaning);
+}
+async function analyze(){
+  const list=pending();
+  if(task||!list.length)return;
+  task=new AbortController();
+  const {signal}=task, meter=$('meter');
+  ready();meter.hidden=false;meter.removeAttribute('value');
+  try{
+    progress.textContent='准备本机模型…';
+    const tutor=await import('./tutor.js?v=4');
+    if(!engine){
+      for(const cpu of [false,true]){
+        signal.throwIfAborted();
+        const candidate=tutor.createEngine();
+        try{
+          await tutor.load(candidate,signal,({loaded,total})=>{
+            if(signal.aborted||!total)return;
+            meter.max=total;meter.value=loaded;
+            progress.textContent=loaded>=total?'正在加载模型…':'下载模型 '+Math.floor(100*loaded/total)+'%';
+          },cpu);
+          engine=candidate;break;
+        }catch(e){
+          try{await candidate.exit()}catch{}
+          if(cpu||signal.aborted)throw e;
+          progress.textContent='尝试使用 CPU 加载…';
+        }
+      }
+    }
+    meter.max=list.length;meter.value=0;
+    for(const i of list){
+      signal.throwIfAborted();
+      if(selections.has(i))continue;
+      const word=rows[i][0], line=picked.get(i)||candidates[i][0];
+      progress.textContent='分析 '+(meter.value+1)+' / '+list.length+' · '+word;
+      const known=grounded(word,line);
+      let result=known;
+      if(!result){
+        const [h,c,a,e]=await tutor.explain(engine,word,line.length>400?excerpt(line,word):line,signal);
+        const chinese=t=>/[一-龥]/.test(t)&&!/[a-z]/i.test(t)&&t.length<=32?t:'';
+        const english=t=>/[a-z]/i.test(t)&&!/[一-龥]/.test(t);
+        result=[chinese(h),chinese(c),english(a)&&a.length<55&&key(a)!==key(word)?a:'',
+          english(e)&&e.length<125&&findExamples(word,sentenceIndex(e)).length?e:''];
+      }
+      signal.throwIfAborted();
+      if(!selections.has(i)&&result.some(Boolean))analyzed.set(i,{result,known:!!known});
+      meter.value++;
+      refresh(false);
+    }
+    signal.throwIfAborted();
+    progress.textContent='已处理 '+list.length+' 条。请在「编辑详情」核对原句与释义，未匹配项沿用词库或留白。';
+  }catch(e){
+    if(signal.aborted){
+      if(progress.textContent==='正在停止…')progress.textContent='已停止，已完成的内容保留。';
+    }else{
+      progress.textContent='模型运行失败，请检查网络、可用空间或换用电脑 Chrome。仍可使用词库和导出 PDF。';
+      try{await engine?.exit()}catch{}
+      engine=null;
+    }
+  }finally{
+    task=null;meter.hidden=true;ready(signal.aborted&&progress.textContent===initial);
+  }
+}
+
 let draft;
 try{draft=JSON.parse(localStorage.getItem(storageKey));custom=new Map(draft?.custom||[]);}catch{draft=null;}
 $('title').value=draft?.title??'本周造句与复习表';
